@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DSE Econ: Price Elasticity of Demand Maximizer</title>
+    <style>
+        /* CSS for Styling */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f7f9;
+        }
+        h1 {
+            color: #17408d;
+            border-bottom: 3px solid #ccc;
+            padding-bottom: 10px;
+        }
+        .container {
+            display: flex;
+            gap: 20px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        .graph-area {
+            flex: 2;
+            background-color: white;
+            padding: 15px;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .controls-area {
+            flex: 1;
+            padding: 15px;
+            background-color: #fff;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        canvas {
+            border: 1px solid #ccc;
+            background: #fcfcfc;
+            cursor: pointer;
+        }
+        .control-group {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #eee;
+            border-radius: 4px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #333;
+        }
+        input[type="range"] {
+            width: 100%;
+        }
+        #output-feedback p {
+            font-size: 1.1em;
+            margin: 8px 0;
+            padding: 5px;
+            border-radius: 4px;
+        }
+        .elastic { background-color: #e0f7fa; color: #00838f; border-left: 5px solid #00bcd4; }
+        .inelastic { background-color: #ffedef; color: #c62828; border-left: 5px solid #f44336; }
+        .unit { background-color: #fff8e1; color: #ff8f00; border-left: 5px solid #ffc107; }
+        .tr-up { background-color: #e8f5e9; color: #388e3c; }
+        .tr-down { background-color: #ffebee; color: #d32f2f; }
+        .tr-same { background-color: #e3f2fd; color: #1976d2; }
+
+        @media (max-width: 800px) {
+            .container {
+                flex-direction: column;
+            }
+            .graph-area {
+                width: 100%;
+                box-sizing: border-box;
+            }
+            .controls-area {
+                width: 100%;
+                box-sizing: border-box;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <h1>DSE Economics: The Interactive Revenue Maximizer</h1>
+
+    <div class="container">
+        <!-- GRAPH AREA -->
+        <div class="graph-area">
+            <h2>Demand Curve Visualization</h2>
+            <canvas id="demandGraph" width="600" height="400"></canvas>
+            <p style="text-align: center; font-style: italic;">
+                **Tip:** Click and drag the <span style="color: blue; font-weight: bold;">blue point</span> on the Demand Curve to change its slope (Elasticity).
+            </p>
+        </div>
+
+        <!-- CONTROLS AND OUTPUT AREA -->
+        <div class="controls-area">
+            <div class="control-group">
+                <h2>Price Control (The Firm's Decision)</h2>
+                <label for="priceSlider">Current Price (P): <span id="currentPriceDisplay">20</span> HKD</label>
+                <input type="range" id="priceSlider" min="1" max="50" value="20" step="1" oninput="updateGraph()">
+            </div>
+
+            <div id="output-feedback" class="control-group">
+                <h2>Economic Output</h2>
+                <p>Quantity Demanded (Q): <strong id="outputQ"></strong> units</p>
+                <p>Total Revenue (TR): <strong id="outputTR"></strong> HKD</p>
+                <p>Elasticity ($\mathbf{|E_d|}$): <strong id="outputEd"></strong></p>
+                
+                <hr>
+
+                <h3>TR Change from Previous Price:</h3>
+                <p id="outputTRChange" class="tr-same">**Move Price Slider to See Change**</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // JAVASCRIPT FOR LOGIC AND INTERACTIVITY
+
+        const canvas = document.getElementById('demandGraph');
+        const ctx = canvas.getContext('2d');
+        const priceSlider = document.getElementById('priceSlider');
+        
+        // Graph parameters
+        const maxP = 50; 
+        const maxQ = 50; 
+        const padding = 40;
+        const P_scale = (canvas.height - 2 * padding) / maxP;
+        const Q_scale = (canvas.width - 2 * padding) / maxQ;
+
+        // Linear Demand Curve Model: Q = a - bP
+        let a = 40; // Q-intercept (initial)
+        let b = 1;  // Slope (initial)
+
+        // Draggable Pivot coordinates (initial setting)
+        let pivotP = 40;
+        let pivotQ = calculateQ(pivotP);
+        let pivotRadius = 8;
+        let isDragging = false;
+
+        let previousTR = 0; // To track revenue change
+
+        // --- CORE ECONOMIC FUNCTIONS ---
+
+        // 1. Calculate Quantity Demanded (Q = a - bP)
+        function calculateQ(P) {
+            let Q = a - b * P;
+            return Math.max(0, Q); // Quantity cannot be negative
+        }
+
+        // 2. Calculate Point Elasticity of Demand (PED)
+        function calculatePED(P, Q) {
+            // Formula: |Ed| = | (dQ/dP) * (P/Q) |
+            // For Q = a - bP, dQ/dP is simply -b
+            if (Q === 0 || P === 0) return NaN;
+            return Math.abs(-b * (P / Q));
+        }
+
+        // 3. Update the Graph and Outputs
+        function updateGraph() {
+            const P = parseFloat(priceSlider.value);
+            const Q = calculateQ(P);
+            const TR = P * Q;
+            
+            // --- Update Feedback ---
+            document.getElementById('currentPriceDisplay').textContent = P.toFixed(0);
+            document.getElementById('outputQ').textContent = Q.toFixed(1);
+            document.getElementById('outputTR').textContent = TR.toFixed(0);
+            
+            // PED Logic
+            const Ed = calculatePED(P, Q);
+            const outputEdElement = document.getElementById('outputEd');
+
+            let Ed_text = 'N/A';
+            let Ed_class = '';
+
+            // Using small buffers for unit elastic to improve stability
+            if (isNaN(Ed)) {
+                Ed_text = 'N/A (P or Q is 0)';
+            } else if (Ed > 1.05) { 
+                Ed_text = `ELASTIC (${Ed.toFixed(2)} > 1)`;
+                Ed_class = 'elastic';
+            } else if (Ed < 0.95) {
+                Ed_text = `INELASTIC (${Ed.toFixed(2)} < 1)`;
+                Ed_class = 'inelastic';
+            } else {
+                Ed_text = `UNIT ELASTIC (${Ed.toFixed(2)} ≈ 1)`;
+                Ed_class = 'unit';
+            }
+
+            outputEdElement.textContent = Ed_text;
+            outputEdElement.className = Ed_class;
+
+            // TR Change Logic (The core lesson: Enemies vs. In-sync)
+            const outputTRChangeElement = document.getElementById('outputTRChange');
+            const previousP = parseFloat(priceSlider.dataset.previousP);
+
+            if (previousTR > 0 && !isNaN(previousP)) {
+                let tr_class = '';
+                let tr_text = '';
+                const deltaTR = TR - previousTR;
+                
+                if (deltaTR > 0.5) {
+                    tr_text = `TR INCREASED by ${(deltaTR).toFixed(1)} HKD`;
+                    tr_class = 'tr-up';
+                } else if (deltaTR < -0.5) {
+                    tr_text = `TR DECREASED by ${Math.abs(deltaTR).toFixed(1)} HKD`;
+                    tr_class = 'tr-down';
+                } else {
+                    tr_text = 'TR UNCHANGED (Unit Elastic region)';
+                    tr_class = 'tr-same';
+                }
+
+                // Reinforce the lesson rule based on price direction
+                if (P !== previousP && Ed_class !== 'unit') {
+                    const priceAction = (P > previousP) ? 'Raised P' : 'Lowered P';
+
+                    if (Ed_class === 'elastic') {
+                        // Elastic: P and TR are Enemies
+                        tr_text += ` (${priceAction}: TR is Enemy to P)`;
+                    } else if (Ed_class === 'inelastic') {
+                        // Inelastic: P and TR are In-sync
+                        tr_text += ` (${priceAction}: TR is In-sync with P)`;
+                    }
+                }
+
+                outputTRChangeElement.textContent = tr_text;
+                outputTRChangeElement.className = tr_class;
+            }
+
+            previousTR = TR;
+            priceSlider.dataset.previousP = P;
+
+            // --- Redraw Canvas ---
+            drawGraph(P, Q, TR);
+        }
+
+        // --- CANVAS DRAWING FUNCTIONS ---
+
+        function toX(q) { return padding + q * Q_scale; }
+        function toY(p) { return canvas.height - padding - p * P_scale; }
+
+        function drawGraph(P, Q, TR) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 1. Draw Axes
+            ctx.strokeStyle = '#333';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            // Y-axis (P)
+            ctx.moveTo(toX(0), toY(0));
+            ctx.lineTo(toX(0), toY(maxP));
+            // X-axis (Q)
+            ctx.moveTo(toX(0), toY(0));
+            ctx.lineTo(toX(maxQ), toY(0));
+            ctx.stroke();
+
+            // Axis Labels
+            ctx.fillStyle = '#333';
+            ctx.font = '12px Arial';
+            ctx.fillText('P', toX(0) - 15, toY(maxP) + 5);
+            ctx.fillText('Q', toX(maxQ) - 10, toY(0) + 15);
+            ctx.fillText('0', toX(0) - 15, toY(0) + 15);
+
+            // 2. Draw Total Revenue (TR) Area
+            if (Q > 0) {
+                ctx.fillStyle = 'rgba(255, 165, 0, 0.4)'; // Orange semi-transparent
+                ctx.fillRect(toX(0), toY(P), Q * Q_scale, P * P_scale);
+                ctx.fillStyle = '#cc6600';
+                ctx.font = '14px Arial Bold';
+                // Only display TR text if area is large enough
+                if (Q * Q_scale > 40 && P * P_scale > 20) {
+                     ctx.fillText(`TR: ${TR.toFixed(0)}`, toX(Q / 2) - 15, toY(P / 2) + 5);
+                }
+                ctx.font = '12px Arial'; // Reset font
+            }
+            
+            // 3. Draw Demand Curve
+            const Q_intercept = a;
+            const P_intercept = a / b;
+
+            ctx.strokeStyle = '#17408d'; // Dark Blue
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(toX(0), toY(P_intercept));
+            ctx.lineTo(toX(Q_intercept), toY(0));
+            ctx.stroke();
+
+            // 4. Draw Current Price Point
+            ctx.fillStyle = 'red';
+            ctx.beginPath();
+            ctx.arc(toX(Q), toY(P), 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Coordinates for Current Point
+            ctx.fillStyle = '#333';
+            ctx.fillText(`P=${P.toFixed(0)}`, toX(Q) + 10, toY(P) - 10);
+            ctx.fillText(`Q=${Q.toFixed(1)}`, toX(Q) + 10, toY(P) + 15);
+
+
+            // 5. Draw Draggable Pivot (For changing elasticity)
+            ctx.fillStyle = 'blue';
+            ctx.beginPath();
+            ctx.arc(toX(pivotQ), toY(pivotP), pivotRadius, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#333';
+            ctx.fillText('Pivot', toX(pivotQ) + 10, toY(pivotP) - 10);
+
+            // 6. Draw Ticks (Simplified)
+            ctx.strokeStyle = '#eee';
+            for (let i = 10; i <= maxP; i += 10) {
+                ctx.beginPath();
+                ctx.moveTo(toX(0) - 5, toY(i));
+                ctx.lineTo(toX(0) + 5, toY(i));
+                ctx.stroke();
+                ctx.fillText(i, toX(0) - 25, toY(i) + 4);
+            }
+            for (let i = 10; i <= maxQ; i += 10) {
+                ctx.beginPath();
+                ctx.moveTo(toX(i), toY(0) - 5);
+                ctx.lineTo(toX(i), toY(0) + 5);
+                ctx.stroke();
+                ctx.fillText(i, toX(i) - 5, toY(0) + 20);
+            }
+        }
+
+        // --- DRAGGING LOGIC (Changing Slope) ---
+
+        function getMousePos(event) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: event.clientX - rect.left,
+                y: event.clientY - rect.top
+            };
+        }
+
+        canvas.addEventListener('mousedown', function(e) {
+            const pos = getMousePos(e);
+            const dx = pos.x - toX(pivotQ);
+            const dy = pos.y - toY(pivotP);
+            
+            // Check if mouse is near the blue pivot point
+            if (dx * dx + dy * dy < pivotRadius * pivotRadius * 4) {
+                isDragging = true;
+            }
+        });
+
+        canvas.addEventListener('mousemove', function(e) {
+            if (!isDragging) return;
+
+            const pos = getMousePos(e);
+            
+            // Convert canvas coordinates back to P and Q
+            let newP = (canvas.height - padding - pos.y) / P_scale;
+            let newQ = (pos.x - padding) / Q_scale;
+            
+            // Restrict P and Q within max bounds
+            newP = Math.min(maxP, Math.max(0, newP));
+            newQ = Math.min(maxQ, Math.max(0, newQ));
+
+            // Set a fixed P-intercept to control the line's anchor point
+            const fixed_P_intercept = 50; 
+            
+            // Calculate new slope (b) based on the dragged point (newP, newQ) and the fixed P-intercept
+            // b = Q / (P_intercept - P)
+            
+            if (fixed_P_intercept - newP > 0.1) { // Avoid division by zero
+                b = newQ / (fixed_P_intercept - newP);
+            } else {
+                b = newQ; // Set to a very large number for nearly vertical/inelastic
+            }
+
+            a = b * fixed_P_intercept; // Update Q-intercept (a)
+            
+            // Update the pivot point to the mouse position
+            pivotP = newP;
+            pivotQ = newQ;
+            
+            // Redraw everything
+            updateGraph();
+        });
+
+        canvas.addEventListener('mouseup', function() {
+            isDragging = false;
+        });
+        
+        // --- INITIALIZATION ---
+        // Initialize the TR tracking property
+        priceSlider.dataset.previousP = priceSlider.value;
+        updateGraph(); // Draw the initial state
+    </script>
+
+</body>
+</html>
